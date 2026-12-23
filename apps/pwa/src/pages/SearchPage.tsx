@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Page, Navbar, Subnavbar, Searchbar, List, ListItem, Block, Preloader } from "framework7-react";
-import Rail, { type RailEntry } from "../components/Rail";
+import { Page, Navbar, NavRight, Subnavbar, Searchbar, List, ListItem, Block, BlockTitle, Preloader } from "framework7-react";
+import Poster from "../components/Poster";
+import ProfileButton from "../components/ProfileButton";
 import { apiGet, img, yearOf, titleOf, type MediaType, type Paged, type TitleItem } from "../lib/api";
 
 interface Result {
@@ -15,11 +16,11 @@ export default function SearchPage() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Result[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
-  const [trending, setTrending] = useState<RailEntry[]>([]);
+  const [trending, setTrending] = useState<Result[]>([]);
   const timer = useRef<number | undefined>(undefined);
   const requestId = useRef(0);
 
-  // Suggerimenti prima di scrivere: i titoli di tendenza
+  // Suggerimenti prima di scrivere: i titoli di tendenza in griglia
   useEffect(() => {
     Promise.all([
       apiGet<Paged<TitleItem>>("/api/tmdb/movies/trending"),
@@ -27,8 +28,8 @@ export default function SearchPage() {
     ])
       .then(([movies, shows]) =>
         setTrending([
-          ...movies.results.slice(0, 8).map((item) => ({ item, mediaType: "movie" as const })),
-          ...shows.results.slice(0, 8).map((item) => ({ item, mediaType: "tv" as const })),
+          ...movies.results.slice(0, 9).map((item) => ({ key: `m-${item.id}`, item, mediaType: "movie" as const })),
+          ...shows.results.slice(0, 9).map((item) => ({ key: `t-${item.id}`, item, mediaType: "tv" as const })),
         ])
       )
       .catch(() => setTrending([]));
@@ -73,10 +74,13 @@ export default function SearchPage() {
   return (
     <Page name="search">
       <Navbar large title="Cerca">
+        <NavRight>
+          <ProfileButton />
+        </NavRight>
         <Subnavbar inner={false}>
           <Searchbar
             customSearch
-            placeholder="Film e serie"
+            placeholder="Film, serie e altro"
             disableButtonText="Annulla"
             clearButton
             onSearchbarSearch={(_searchbar: unknown, text: string) => schedule(text)}
@@ -85,7 +89,16 @@ export default function SearchPage() {
         </Subnavbar>
       </Navbar>
 
-      {!showResults && <Rail title="Di tendenza" entries={trending} />}
+      {!showResults && trending.length > 0 && (
+        <>
+          <BlockTitle medium>Di tendenza</BlockTitle>
+          <div className="grid3">
+            {trending.map((r) => (
+              <Poster key={r.key} item={r.item} mediaType={r.mediaType} />
+            ))}
+          </div>
+        </>
+      )}
 
       {showResults && status === "loading" && (
         <Block className="empty-state">

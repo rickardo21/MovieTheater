@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Page, Navbar, NavRight, Link, Block, Button, Chip, List, ListItem, ListInput, Preloader } from "framework7-react";
+import { Page, Navbar, NavLeft, NavRight, Link, Block, Button, Preloader } from "framework7-react";
 import PlayerPopup, { type PlayTarget } from "../components/PlayerPopup";
 import Rail, { type RailEntry } from "../components/Rail";
 import {
@@ -21,6 +21,8 @@ interface Props {
   f7route: { params: Record<string, string> };
 }
 
+const OVERVIEW_PREVIEW_CHARS = 140;
+
 export default function DetailPage({ f7route }: Props) {
   const { type, id } = f7route.params;
   const mediaType: MediaType = type === "tv" ? "tv" : "movie";
@@ -33,10 +35,12 @@ export default function DetailPage({ f7route }: Props) {
   const [season, setSeason] = useState<SeasonDetail | null>(null);
   const [similar, setSimilar] = useState<RailEntry[]>([]);
   const [playing, setPlaying] = useState<PlayTarget | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     setItem(null);
     setError(null);
+    setExpanded(false);
     apiGet<MovieDetail | TvDetail>(isTv ? `/api/tmdb/tv/${id}` : `/api/tmdb/movies/${id}`)
       .then((data) => {
         setItem(data);
@@ -70,25 +74,38 @@ export default function DetailPage({ f7route }: Props) {
   );
 
   const inList = item ? isInList(library, mediaType, item.id) : false;
-  const backdrop = img(item?.backdrop_path ?? item?.poster_path, "w1280");
+  const art = img(item?.poster_path ?? item?.backdrop_path, "w780");
+  const last = item ? library.progress.find((p) => p.type === mediaType && p.id === item.id) : undefined;
 
-  const playMovie = () => {
-    if (saved) setPlaying({ ...saved });
-  };
-
-  const playEpisode = (ep: Episode) => {
+  const startEpisode = (sn: number, en: number, name?: string) => {
     if (!saved) return;
     setPlaying({
       ...saved,
-      season: seasonNumber,
-      episode: ep.episode_number,
-      label: `S${seasonNumber} · E${ep.episode_number} · ${ep.name}`,
+      season: sn,
+      episode: en,
+      label: `Stagione ${sn} · Episodio ${en}${name ? ` · ${name}` : ""}`,
     });
   };
 
-  // Episodio successivo nella stessa stagione, se esiste
-  const nextEpisode = useMemo(() => {
+  // Il pulsante principale: riprende da dove eri, altrimenti parte dall'inizio
+  const play = () => {
+    if (!saved) return;
+    if (!isTv) {
+      setPlaying({ ...saved });
+      return;
+    }
+    if (last && last.season !== undefined && last.episode !== undefined) {
+      setSeasonNumber(last.season);
+      startEpisode(last.season, last.episode);
+      return;
+    }
+    startEpisode(seasonNumber, season?.episodes[0]?.episode_number ?? 1, season?.episodes[0]?.name);
+  };
+
+  // Episodio successivo nella stagione in riproduzione, se esiste
+  const nextEpisode = useMemo<Episode | undefined>(() => {
     if (!isTv || !playing || playing.episode === undefined || !season) return undefined;
+    if (season.season_number !== playing.season) return undefined;
     return season.episodes.find((e) => e.episode_number === playing.episode! + 1);
   }, [isTv, playing, season]);
 
@@ -105,7 +122,9 @@ export default function DetailPage({ f7route }: Props) {
   const tv = isTv ? (item as TvDetail | null) : null;
   const movie = !isTv ? (item as MovieDetail | null) : null;
 
-  const meta = item
+  const genres = item?.genres?.map((g) => g.name).slice(0, 3) ?? [];
+  const metaTop = item ? [isTv ? "Serie" : "Film", ...genres].join(" · ") : "";
+  const metaBottom = item
     ? [
         yearOf(item),
         movie?.runtime ? `${movie.runtime} min` : "",
@@ -116,85 +135,84 @@ export default function DetailPage({ f7route }: Props) {
         .join(" · ")
     : "";
 
+  const playLabel = last ? (isTv && last.season !== undefined ? `Riprendi S${last.season} E${last.episode}` : "Riprendi") : "Riproduci";
+  const overview = item?.overview ?? "";
+  const longOverview = overview.length > OVERVIEW_PREVIEW_CHARS;
+  const seasons = tv?.seasons.filter((s) => s.season_number > 0) ?? [];
+
   return (
-    <Page name="detail" className="detail-page">
-      <Navbar transparent backLink="Indietro">
+    <Page name="detail" className="detail-page hero-page">
+      <Navbar transparent>
+        <NavLeft>
+          <Link back className="glass-btn" aria-label="Indietro" iconIos="f7:chevron_left" iconMd="material:arrow_back" />
+        </NavLeft>
         {canShare && item && (
           <NavRight>
-            <Link aria-label="Condividi" iconIos="f7:square_arrow_up" iconMd="material:share" onClick={share} />
+            <Link className="glass-btn" aria-label="Condividi" iconIos="f7:square_arrow_up" iconMd="material:share" onClick={share} />
           </NavRight>
         )}
       </Navbar>
 
       {error && (
-        <Block className="empty-state">
+        <Block className="empty-state detail-error">
           <h3>Impossibile caricare il titolo</h3>
           <p>{error}</p>
         </Block>
       )}
 
       {!error && !item && (
-        <Block className="empty-state">
+        <Block className="empty-state detail-error">
           <Preloader />
         </Block>
       )}
 
       {item && saved && (
         <>
-          <div className="detail-hero">{backdrop && <img src={backdrop} alt="" />}</div>
+          <div className="detail-hero">{art && <img src={art} alt="" />}</div>
 
           <Block className="detail-head">
             <h1 className="detail-title">{titleOf(item)}</h1>
-            <p className="detail-meta">{meta}</p>
+            <p className="detail-meta">{metaTop}</p>
+            <p className="detail-meta detail-meta-small">{metaBottom}</p>
             <div className="detail-actions">
-              {!isTv && (
-                <Button
-                  round
-                  fill
-                  large
-                  text="Riproduci"
-                  iconIos="f7:play_fill"
-                  iconMd="material:play_arrow"
-                  onClick={playMovie}
-                />
-              )}
+              <Button round fill large text={playLabel} iconIos="f7:play_fill" iconMd="material:play_arrow" onClick={play} />
               <Button
                 round
                 tonal
                 large
                 aria-label={inList ? "Rimuovi dalla mia lista" : "Aggiungi alla mia lista"}
-                text={isTv ? (inList ? "Nella mia lista" : "Aggiungi alla lista") : undefined}
                 iconIos={inList ? "f7:checkmark" : "f7:plus"}
                 iconMd={inList ? "material:check" : "material:add"}
                 onClick={() => toggleInList(saved)}
               />
             </div>
-            <div className="detail-genres">
-              {item.genres?.map((g) => (
-                <Chip key={g.id} outline text={g.name} />
-              ))}
-            </div>
-            {item.overview && <p className="detail-overview">{item.overview}</p>}
+            {overview && (
+              <p className={expanded ? "detail-overview" : "detail-overview detail-overview-clamped"}>
+                {overview}
+                {longOverview && !expanded && (
+                  <button type="button" className="more-btn" onClick={() => setExpanded(true)}>
+                    ALTRO
+                  </button>
+                )}
+              </p>
+            )}
           </Block>
 
-          {tv && tv.seasons.length > 0 && (
+          {tv && seasons.length > 0 && (
             <>
-              <List strong inset dividersIos>
-                <ListInput
-                  label="Stagione"
-                  type="select"
-                  value={seasonNumber}
-                  onChange={(e: { target: { value: string } }) => setSeasonNumber(Number(e.target.value))}
-                >
-                  {tv.seasons
-                    .filter((s) => s.season_number > 0)
-                    .map((s) => (
-                      <option key={s.id} value={s.season_number}>
-                        {s.name}
-                      </option>
-                    ))}
-                </ListInput>
-              </List>
+              <label className="season-select">
+                <span>Stagione {seasonNumber}</span>
+                <svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true">
+                  <path d="M2 6l4-4 4 4M2 10l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <select value={seasonNumber} onChange={(e) => setSeasonNumber(Number(e.target.value))} aria-label="Stagione">
+                  {seasons.map((s) => (
+                    <option key={s.id} value={s.season_number}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
               {!season && (
                 <Block className="empty-state">
@@ -203,23 +221,22 @@ export default function DetailPage({ f7route }: Props) {
               )}
 
               {season && (
-                <List mediaList strong inset dividersIos>
+                <div className="rail episode-rail">
                   {season.episodes.map((ep) => {
                     const still = img(ep.still_path, "w342");
                     return (
-                      <ListItem
-                        key={ep.id}
-                        link="#"
-                        title={`${ep.episode_number}. ${ep.name}`}
-                        text={ep.overview}
-                        after={ep.runtime ? `${ep.runtime} min` : undefined}
-                        onClick={() => playEpisode(ep)}
-                      >
-                        {still && <img slot="media" src={still} alt="" width="112" height="63" className="thumb" loading="lazy" />}
-                      </ListItem>
+                      <Link key={ep.id} className="episode-card" onClick={() => startEpisode(seasonNumber, ep.episode_number, ep.name)}>
+                        <span className="episode-art">{still && <img src={still} alt="" loading="lazy" />}</span>
+                        <span className="episode-body">
+                          <span className="episode-kicker">Episodio {ep.episode_number}</span>
+                          <span className="episode-title">{ep.name}</span>
+                          {ep.overview && <span className="episode-text">{ep.overview}</span>}
+                          {ep.runtime ? <span className="episode-time">{ep.runtime} min</span> : null}
+                        </span>
+                      </Link>
                     );
                   })}
-                </List>
+                </div>
               )}
             </>
           )}
@@ -231,13 +248,7 @@ export default function DetailPage({ f7route }: Props) {
       <PlayerPopup
         target={playing}
         onClose={() => setPlaying(null)}
-        onNext={
-          nextEpisode
-            ? () => {
-                playEpisode(nextEpisode);
-              }
-            : undefined
-        }
+        onNext={nextEpisode ? () => startEpisode(seasonNumber, nextEpisode.episode_number, nextEpisode.name) : undefined}
       />
     </Page>
   );

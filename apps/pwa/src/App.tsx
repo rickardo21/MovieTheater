@@ -3,11 +3,13 @@ import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
 import LibraryPage from "./pages/LibraryPage";
 import DetailPage from "./pages/DetailPage";
+import SettingsPopup from "./components/SettingsPopup";
 
-// Aspetto chiaro/scuro: segue l'impostazione del telefono (HIG › Dark Mode), nessun interruttore nell'app
+// L'app è sempre in modalità scura, come le schermate di riferimento
 const f7params = {
   name: "MovieTheater",
   theme: "ios" as const,
+  darkMode: true,
   routes: [
     { path: "/", component: HomePage },
     { path: "/search/", component: SearchPage },
@@ -21,7 +23,7 @@ export default function App() {
   return (
     <F7App {...f7params}>
       <Views tabs className="safe-areas">
-        <Toolbar tabbar icons bottom>
+        <Toolbar tabbar icons bottom className="floating-tabbar">
           <ToolbarPane>
             <Link tabLink="#view-home" tabLinkActive text="Inizio" iconIos="f7:house_fill" iconMd="material:home" />
             <Link tabLink="#view-search" text="Cerca" iconIos="f7:search" iconMd="material:search" />
@@ -33,6 +35,7 @@ export default function App() {
         <View id="view-search" tab url="/search/" />
         <View id="view-library" tab url="/library/" />
       </Views>
+      <SettingsPopup />
     </F7App>
   );
 }

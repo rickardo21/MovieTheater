@@ -44,7 +44,12 @@ function Player({ target, onNext }: PlayerProps) {
     apiGet<StreamInfo>(streamPath)
       .then((data) => {
         if (cancelled) return;
-        if (Hls.isSupported()) {
+        if (video.canPlayType("application/vnd.apple.mpegurl")) {
+          // Su iPhone si preferisce il lettore nativo di Safari: non ha i limiti del browser sulle richieste
+          video.src = data.masterUrl;
+          setStatus("ready");
+          video.play().catch(() => undefined);
+        } else if (Hls.isSupported()) {
           hls = new Hls();
           hls.loadSource(data.masterUrl);
           hls.attachMedia(video);
@@ -59,11 +64,6 @@ function Player({ target, onNext }: PlayerProps) {
               setMessage("La riproduzione si è interrotta.");
             }
           });
-        } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
-          // Safari su iPhone riproduce HLS in modo nativo
-          video.src = data.masterUrl;
-          setStatus("ready");
-          video.play().catch(() => undefined);
         } else {
           setStatus("error");
           setMessage("Questo dispositivo non supporta lo streaming.");

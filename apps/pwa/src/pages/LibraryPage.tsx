@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Page, Navbar, Block, BlockTitle, List, ListItem, ListInput, Button, SwipeoutActions, SwipeoutButton } from "framework7-react";
+import { Page, Navbar, NavRight, Block, BlockTitle, List, ListItem, SwipeoutActions, SwipeoutButton } from "framework7-react";
 import PlayerPopup, { type PlayTarget } from "../components/PlayerPopup";
-import { defaultApiBase, getApiBase, img, setApiBase, type MediaType } from "../lib/api";
+import ProfileButton from "../components/ProfileButton";
+import { img } from "../lib/api";
 import { removeProgress, useLibrary, type Progress } from "../lib/store";
 
 const label = (p: Progress) =>
@@ -12,7 +13,6 @@ const minutesLeft = (p: Progress) => Math.max(1, Math.round((p.duration - p.posi
 export default function LibraryPage() {
   const library = useLibrary();
   const [playing, setPlaying] = useState<PlayTarget | null>(null);
-  const [server, setServer] = useState(getApiBase());
 
   const resume = (p: Progress) =>
     setPlaying({
@@ -26,21 +26,23 @@ export default function LibraryPage() {
       label: label(p),
     });
 
-  const saveServer = () => {
-    setApiBase(server);
-    window.location.reload();
-  };
-
-  const resetServer = () => {
-    setApiBase("");
-    window.location.reload();
-  };
-
   const recent = [...library.progress].sort((a, b) => b.updatedAt - a.updatedAt);
+  const isEmpty = recent.length === 0 && library.list.length === 0;
 
   return (
     <Page name="library">
-      <Navbar large title="Libreria" />
+      <Navbar large title="Libreria">
+        <NavRight>
+          <ProfileButton />
+        </NavRight>
+      </Navbar>
+
+      {isEmpty && (
+        <Block className="empty-state empty-library">
+          <h3>La tua libreria è vuota</h3>
+          <p>I film e le serie che aggiungi con + e quelli che inizi a guardare compariranno qui.</p>
+        </Block>
+      )}
 
       {recent.length > 0 && (
         <>
@@ -66,7 +68,7 @@ export default function LibraryPage() {
                     </span>
                   )}
                   <SwipeoutActions right>
-                    <SwipeoutButton color="red" onClick={() => removeProgress(p.type as MediaType, p.id)}>
+                    <SwipeoutButton color="red" onClick={() => removeProgress(p.type, p.id)}>
                       Rimuovi
                     </SwipeoutButton>
                   </SwipeoutActions>
@@ -77,48 +79,26 @@ export default function LibraryPage() {
         </>
       )}
 
-      <BlockTitle medium>La mia lista</BlockTitle>
-      {library.list.length === 0 ? (
-        <Block className="empty-state">
-          <h3>Ancora nulla qui</h3>
-          <p>Tocca + su un film o una serie per ritrovarlo in questa lista.</p>
-        </Block>
-      ) : (
-        <List mediaList strong inset dividersIos>
-          {library.list.map((t) => {
-            const poster = img(t.poster, "w185");
-            return (
-              <ListItem
-                key={`${t.type}-${t.id}`}
-                link={`/detail/${t.type}/${t.id}/`}
-                title={t.title}
-                subtitle={t.type === "movie" ? "Film" : "Serie"}
-              >
-                {poster && <img slot="media" src={poster} alt="" width="54" height="81" className="thumb" loading="lazy" />}
-              </ListItem>
-            );
-          })}
-        </List>
+      {library.list.length > 0 && (
+        <>
+          <BlockTitle medium>La mia lista</BlockTitle>
+          <List mediaList strong inset dividersIos>
+            {library.list.map((t) => {
+              const poster = img(t.poster, "w185");
+              return (
+                <ListItem
+                  key={`${t.type}-${t.id}`}
+                  link={`/detail/${t.type}/${t.id}/`}
+                  title={t.title}
+                  subtitle={t.type === "movie" ? "Film" : "Serie"}
+                >
+                  {poster && <img slot="media" src={poster} alt="" width="54" height="81" className="thumb" loading="lazy" />}
+                </ListItem>
+              );
+            })}
+          </List>
+        </>
       )}
-
-      <BlockTitle medium>Server</BlockTitle>
-      <List strong inset dividersIos>
-        <ListInput
-          label="Indirizzo"
-          type="url"
-          placeholder={defaultApiBase}
-          value={server}
-          clearButton
-          onInput={(e: { target: { value: string } }) => setServer(e.target.value)}
-        />
-      </List>
-      <Block className="server-actions">
-        <Button round tonal text="Salva" onClick={saveServer} />
-        <Button round text="Ripristina" onClick={resetServer} />
-      </Block>
-      <Block className="footnote">
-        Per usare un server sul tuo computer inserisci il suo indirizzo, ad esempio http://192.168.1.20:4000.
-      </Block>
 
       <PlayerPopup target={playing} onClose={() => setPlaying(null)} />
     </Page>

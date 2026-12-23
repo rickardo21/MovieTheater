@@ -1,0 +1,52 @@
+# Prepara il pacchetto "locale" per iPhone: server Python + PWA già compilata.
+# Il risultato finisce nel ramo local-bundle, da scaricare dentro iSH.
+name: Pacchetto locale
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/pwa/**"
+      - "local/**"
+      - ".github/workflows/local-bundle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Installa le dipendenze
+        run: npm install
+
+      # Indirizzo dell'API vuoto: l'app parla con il server da cui è stata aperta
+      - name: Compila la PWA
+        env:
+          VITE_API_URL: ""
+        run: npm run build -w apps/pwa
+
+      - name: Prepara il pacchetto
+        run: |
+          mkdir bundle
+          cp -r local/. bundle/
+          cp -r apps/pwa/dist bundle/public
+          test -f bundle/public/index.html
+          test -f bundle/server.py
+
+      - name: Pubblica nel ramo local-bundle
+        run: |
+          cd bundle
+          git init -q -b local-bundle
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Pacchetto locale da ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" local-bundle

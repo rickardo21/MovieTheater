@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Page, Navbar, Block, Button } from "framework7-react";
+import { Page, Navbar, NavLeft, NavRight, Block, Button } from "framework7-react";
+import Hero, { type HeroSlide } from "../components/Hero";
+import ProfileButton from "../components/ProfileButton";
 import Rail, { RailSkeleton, type RailEntry } from "../components/Rail";
-import { apiGet, img, titleOf, type MediaType, type Paged, type TitleItem } from "../lib/api";
-import { isInList, toggleInList, useLibrary } from "../lib/store";
+import { apiGet, type MediaType, type Paged, type TitleItem } from "../lib/api";
 
 interface SectionDef {
   key: string;
@@ -13,8 +14,8 @@ interface SectionDef {
 }
 
 const SECTIONS: SectionDef[] = [
-  { key: "movie-top", title: "Top 10 film", path: "/api/tmdb/movies/popular", mediaType: "movie", ranked: true },
   { key: "tv-top", title: "Top 10 serie", path: "/api/tmdb/tv/popular", mediaType: "tv", ranked: true },
+  { key: "movie-top", title: "Top 10 film", path: "/api/tmdb/movies/popular", mediaType: "movie", ranked: true },
   { key: "movie-now", title: "Al cinema", path: "/api/tmdb/movies/now-playing", mediaType: "movie", ranked: false },
   { key: "tv-air", title: "In onda oggi", path: "/api/tmdb/tv/airing-today", mediaType: "tv", ranked: false },
 ];
@@ -23,8 +24,19 @@ interface LoadedSection extends SectionDef {
   entries: RailEntry[];
 }
 
+// Le pagine del hero: i primi film e le prime serie, alternati
+function buildSlides(sections: LoadedSection[]): HeroSlide[] {
+  const movies = sections.find((s) => s.key === "movie-top")?.entries ?? [];
+  const shows = sections.find((s) => s.key === "tv-top")?.entries ?? [];
+  const slides: HeroSlide[] = [];
+  for (let i = 0; i < 4; i++) {
+    if (movies[i]) slides.push({ item: movies[i].item, mediaType: "movie", rank: i + 1 });
+    if (shows[i]) slides.push({ item: shows[i].item, mediaType: "tv", rank: i + 1 });
+  }
+  return slides.filter((s) => s.item.poster_path || s.item.backdrop_path);
+}
+
 export default function HomePage() {
-  const library = useLibrary();
   const [sections, setSections] = useState<LoadedSection[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,52 +60,20 @@ export default function HomePage() {
     load();
   }, [load]);
 
-  const hero = sections[0]?.entries.find((e) => e.item.backdrop_path)?.item ?? null;
-  const backdrop = img(hero?.backdrop_path, "w1280");
-  const heroSaved = hero
-    ? {
-        type: "movie" as const,
-        id: hero.id,
-        title: titleOf(hero),
-        poster: hero.poster_path,
-        backdrop: hero.backdrop_path,
-      }
-    : null;
-  const heroInList = heroSaved ? isInList(library, "movie", heroSaved.id) : false;
+  const slides = buildSlides(sections);
 
   return (
-    <Page name="home">
-      <Navbar large title="Inizio" />
+    <Page name="home" className="hero-page">
+      <Navbar transparent>
+        <NavLeft>
+          <span className="home-title">Inizio</span>
+        </NavLeft>
+        <NavRight>
+          <ProfileButton />
+        </NavRight>
+      </Navbar>
 
-      {hero && heroSaved && (
-        <div className="hero">
-          {backdrop && <img src={backdrop} alt="" className="hero-art" />}
-          <div className="hero-body">
-            <p className="hero-kicker">In primo piano</p>
-            <h2 className="hero-title">{titleOf(hero)}</h2>
-            <div className="hero-actions">
-              <Button
-                round
-                fill
-                large
-                href={`/detail/movie/${hero.id}/`}
-                text="Riproduci"
-                iconIos="f7:play_fill"
-                iconMd="material:play_arrow"
-              />
-              <Button
-                round
-                tonal
-                large
-                aria-label={heroInList ? "Rimuovi dalla mia lista" : "Aggiungi alla mia lista"}
-                iconIos={heroInList ? "f7:checkmark" : "f7:plus"}
-                iconMd={heroInList ? "material:check" : "material:add"}
-                onClick={() => toggleInList(heroSaved)}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {slides.length > 0 ? <Hero slides={slides} /> : <div className="hero hero-empty" />}
 
       {loading && sections.length === 0 && (
         <>
