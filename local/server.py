@@ -320,14 +320,25 @@ def master_playlist_for(kind, id_, season=None, episode=None):
     if not info:
         raise UpstreamError("Nessuna window.masterPlaylist trovata")
     master_url = build_master_url(info)
-    text = upstream_step("getting master playlist", master_url, headers_playlist(embed_url))
-    parsed = parse_master_playlist(text, master_url)
-    return {
+    # L'elenco delle qualità è facoltativo: l'app riproduce direttamente masterUrl.
+    # Se la sorgente rifiuta questa lettura, si restituisce comunque l'indirizzo e si segnala il motivo.
+    playlist_error = None
+    try:
+        text = upstream_step("getting master playlist", master_url, headers_playlist(embed_url))
+        parsed = parse_master_playlist(text, master_url)
+    except UpstreamError as e:
+        playlist_error = str(e)
+        parsed = {"video_qualities": [], "audios": [], "subtitles": []}
+    result = {
         "embedUrl": embed_url,
         "masterUrl": master_url,
         "parsed": parsed,
         "best1080": choose_best_quality(parsed["video_qualities"], 1080),
     }
+    if playlist_error:
+        result["playlistError"] = playlist_error
+        sys.stderr.write("Playlist non letta dal server (%s): la proverà il lettore\n" % playlist_error)
+    return result
 
 
 MOVIE_RE = re.compile(r"^movie/(\d+)$")
