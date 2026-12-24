@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Popup, View, Page, Navbar, NavRight, Link, Button, Block, Preloader } from "framework7-react";
 import Hls from "hls.js";
+import Modal from "./Modal";
 import { apiGet, type StreamInfo } from "../lib/api";
 import { findProgress, removeProgress, saveProgress, type SavedTitle } from "../lib/store";
 
@@ -141,24 +141,30 @@ function Player({ target, onNext }: PlayerProps) {
           onLoadedMetadata={handleLoadedMetadata}
           onEnded={handleEnded}
         />
-        {status !== "ready" && (
-          <div className="player-overlay">
-            {status === "loading" ? (
-              <Preloader color="white" />
-            ) : (
-              <div className="player-error">
-                <p>{message}</p>
-                <Button small round tonal text="Riprova" onClick={() => setAttempt((n) => n + 1)} />
-              </div>
-            )}
+        {/* Gli elementi restano sempre nella pagina e si nascondono: niente creazioni e rimozioni mentre il video parte */}
+        <div className="player-overlay" hidden={status === "ready"}>
+          <span className="spinner" hidden={status !== "loading"} aria-label="Caricamento" />
+          <div className="player-error" hidden={status !== "error"}>
+            <p>{message}</p>
+            <button type="button" className="pill" onClick={() => setAttempt((n) => n + 1)}>
+              Riprova
+            </button>
           </div>
+        </div>
+      </div>
+      <div className="player-controls">
+        <button type="button" className="pill" onClick={() => seek(-SEEK_SECONDS)}>
+          −{SEEK_SECONDS} s
+        </button>
+        <button type="button" className="pill" onClick={() => seek(SEEK_SECONDS)}>
+          +{SEEK_SECONDS} s
+        </button>
+        {onNext && (
+          <button type="button" className="pill pill-primary" onClick={onNext}>
+            Episodio successivo
+          </button>
         )}
       </div>
-      <Block className="player-controls">
-        <Button small round tonal text={`−${SEEK_SECONDS} s`} onClick={() => seek(-SEEK_SECONDS)} />
-        <Button small round tonal text={`+${SEEK_SECONDS} s`} onClick={() => seek(SEEK_SECONDS)} />
-        {onNext && <Button small round fill text="Episodio successivo" onClick={onNext} />}
-      </Block>
     </>
   );
 }
@@ -169,27 +175,13 @@ interface PlayerPopupProps {
   onNext?: () => void;
 }
 
-// Il video si apre in una vista modale a schermo intero con un modo chiaro per uscire (HIG › Modality)
+// Il video si apre in una schermata modale con un modo chiaro per uscire
 export default function PlayerPopup({ target, onClose, onNext }: PlayerPopupProps) {
-  // Si ricorda l'ultimo titolo così il contenuto non sparisce durante l'animazione di chiusura
-  const last = useRef<PlayTarget | null>(null);
-  if (target) last.current = target;
-  const shown = last.current;
-
   return (
-    <Popup className="player-popup theme-dark" opened={target !== null} onPopupClosed={onClose}>
-      <View>
-        <Page className="player-page">
-          <Navbar title={shown?.title ?? ""} subtitle={shown?.label}>
-            <NavRight>
-              <Link popupClose text="Chiudi" />
-            </NavRight>
-          </Navbar>
-          {target && (
-            <Player key={`${target.type}-${target.id}-${target.season ?? 0}-${target.episode ?? 0}`} target={target} onNext={onNext} />
-          )}
-        </Page>
-      </View>
-    </Popup>
+    <Modal open={target !== null} title={target?.title ?? ""} subtitle={target?.label} onClose={onClose}>
+      {target && (
+        <Player key={`${target.type}-${target.id}-${target.season ?? 0}-${target.episode ?? 0}`} target={target} onNext={onNext} />
+      )}
+    </Modal>
   );
 }

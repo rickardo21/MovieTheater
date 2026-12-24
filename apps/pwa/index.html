@@ -29,7 +29,8 @@
           box.textContent += msg + "\n";
         }
         window.addEventListener("error", function (e) {
-          show("ERRORE: " + (e.message || "sconosciuto") + " (" + (e.filename || "") + ":" + (e.lineno || "") + ")");
+          var stack = e.error && e.error.stack ? "\n" + String(e.error.stack).split("\n").slice(0, 6).join("\n") : "";
+          show("ERRORE: " + (e.message || "sconosciuto") + " (" + (e.filename || "") + ":" + (e.lineno || "") + ")" + stack);
         });
         window.addEventListener("unhandledrejection", function (e) {
           show("PROMISE: " + (e.reason && (e.reason.message || e.reason)));
