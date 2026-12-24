@@ -27,6 +27,17 @@ function Player({ target, onNext }: PlayerProps) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [message, setMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [debug, setDebug] = useState("");
+
+  // Mostra a schermo perché Safari rifiuta il video (codice errore del lettore nativo)
+  const handleVideoError = () => {
+    const err = videoRef.current?.error;
+    if (!err) return;
+    const names: Record<number, string> = { 1: "annullato", 2: "rete", 3: "decodifica", 4: "sorgente non supportata o rifiutata (403?)" };
+    setDebug((d) => `${d}\nErrore video ${err.code}: ${names[err.code] ?? ""} ${err.message || ""}`.trim());
+    setStatus("error");
+    setMessage("Safari non riesce a caricare il video.");
+  };
 
   const { type, id, season, episode } = target;
   const streamPath =
@@ -46,6 +57,7 @@ function Player({ target, onNext }: PlayerProps) {
         if (cancelled) return;
         if (video.canPlayType("application/vnd.apple.mpegurl")) {
           // Su iPhone si preferisce il lettore nativo di Safari: non ha i limiti del browser sulle richieste
+          setDebug(`Sorgente: ${new URL(data.masterUrl).host}`);
           video.src = data.masterUrl;
           setStatus("ready");
           video.play().catch(() => undefined);
@@ -140,6 +152,7 @@ function Player({ target, onNext }: PlayerProps) {
           onPause={persist}
           onLoadedMetadata={handleLoadedMetadata}
           onEnded={handleEnded}
+          onError={handleVideoError}
         />
         {/* Gli elementi restano sempre nella pagina e si nascondono: niente creazioni e rimozioni mentre il video parte */}
         <div className="player-overlay" hidden={status === "ready"}>
@@ -152,6 +165,7 @@ function Player({ target, onNext }: PlayerProps) {
           </div>
         </div>
       </div>
+      {debug && <pre className="player-debug">{debug}</pre>}
       <div className="player-controls">
         <button type="button" className="pill" onClick={() => seek(-SEEK_SECONDS)}>
           −{SEEK_SECONDS} s
