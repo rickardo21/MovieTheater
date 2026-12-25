@@ -895,3 +895,21 @@ body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.stream-url {
+  display: flex;
+  gap: 8px;
+  margin: 12px 16px 0;
+}
+
+.stream-url input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--mt-surface);
+  color: rgba(235, 235, 245, 0.7);
+  font: 12px ui-monospace, Menlo, monospace;
+}

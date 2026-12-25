@@ -28,6 +28,20 @@ function Player({ target, onNext }: PlayerProps) {
   const [message, setMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [debug, setDebug] = useState("");
+  const [streamUrl, setStreamUrl] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  // Copia l'indirizzo della playlist per aprirlo in un altro lettore (VLC, Infuse, ...)
+  const copyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(streamUrl);
+      setCopied(true);
+    } catch {
+      const input = document.getElementById("stream-url") as HTMLInputElement | null;
+      input?.focus();
+      input?.select();
+    }
+  };
 
   // Mostra a schermo perché Safari rifiuta il video (codice errore del lettore nativo)
   const handleVideoError = () => {
@@ -55,6 +69,8 @@ function Player({ target, onNext }: PlayerProps) {
     apiGet<StreamInfo>(streamPath)
       .then((data) => {
         if (cancelled) return;
+        setStreamUrl(data.masterUrl);
+        setCopied(false);
         if (video.canPlayType("application/vnd.apple.mpegurl")) {
           // Su iPhone si preferisce il lettore nativo di Safari: non ha i limiti del browser sulle richieste
           setDebug(`Sorgente: ${new URL(data.masterUrl).host}`);
@@ -166,6 +182,14 @@ function Player({ target, onNext }: PlayerProps) {
         </div>
       </div>
       {debug && <pre className="player-debug">{debug}</pre>}
+      {streamUrl && (
+        <div className="stream-url">
+          <input id="stream-url" readOnly value={streamUrl} aria-label="Indirizzo della playlist" onFocus={(e) => e.currentTarget.select()} />
+          <button type="button" className="pill" onClick={copyUrl}>
+            {copied ? "Copiato" : "Copia indirizzo"}
+          </button>
+        </div>
+      )}
       <div className="player-controls">
         <button type="button" className="pill" onClick={() => seek(-SEEK_SECONDS)}>
           −{SEEK_SECONDS} s
