@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="it" class="theme-dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="MovieTheater" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>MovieTheater</title>
+    <script type="module" crossorigin src="/assets/index-CekKt8Nz.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-Bhkqx0Im.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- Diagnostica: mostra a schermo errori JavaScript, utile su iPhone senza console -->
+    <script>
+      (function () {
+        function show(msg) {
+          var box = document.getElementById("debug-box");
+          if (!box) {
+            box = document.createElement("pre");
+            box.id = "debug-box";
+            box.style.cssText =
+              "position:fixed;left:0;right:0;top:0;z-index:99999;margin:0;padding:12px;max-height:50vh;overflow:auto;background:#300;color:#fff;font:12px/1.4 monospace;white-space:pre-wrap";
+            document.body.appendChild(box);
+          }
+          box.textContent += msg + "\n";
+        }
+        window.addEventListener("error", function (e) {
+          var stack = e.error && e.error.stack ? "\n" + String(e.error.stack).split("\n").slice(0, 6).join("\n") : "";
+          show("ERRORE: " + (e.message || "sconosciuto") + " (" + (e.filename || "") + ":" + (e.lineno || "") + ")" + stack);
+        });
+        window.addEventListener("unhandledrejection", function (e) {
+          show("PROMISE: " + (e.reason && (e.reason.message || e.reason)));
+        });
+        setTimeout(function () {
+          if (!document.getElementById("root").children.length) show("La app non si è avviata entro 5 secondi.");
+        }, 5000);
+      })();
+    </script>
+  </body>
+</html>
